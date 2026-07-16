@@ -1,0 +1,24 @@
+﻿mongostat and mongotop Evidence
+
+mongostat command used TLS and admin authentication.
+Observed columns:
+- insert, query, update, delete
+- getmore and command
+- dirty and used WiredTiger cache percentage
+- vsize and resident memory
+- connections
+- replica set name rsTraining
+
+Captured sample:
+- dirty: 0.0%
+- used cache: 9.7%
+- vsize: 3.89G
+- resident: 427M
+- connections: 38
+
+mongotop observed namespaces:
+- config.image_collection
+- config.transactions
+- admin.$cmd.aggregate
+
+Use mongostat for server-level pulse and mongotop for namespace-level read/write time.

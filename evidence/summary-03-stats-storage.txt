@@ -1,0 +1,23 @@
+﻿Stats and Storage Evidence
+
+Database: consolidated_admin_lab
+Collections: 2
+Objects: 28,000
+Indexes: 5
+Data size: 5,378,974 bytes
+Storage size: 8,192 bytes shown by dbStats due WiredTiger compression/allocation behavior
+Total index size: 524,288 bytes
+Filesystem used size: 3,919,245,312 bytes
+Filesystem total size: 50,884,108,288 bytes
+
+Important commands:
+db.stats()
+db.tickets.stats()
+db.audit_events.stats()
+db.tickets.totalIndexSize()
+db.tickets.getIndexes()
+
+Interpretation:
+- dbStats gives database-level size and object counts.
+- collStats gives collection-level size, index size, and WiredTiger details.
+- Storage monitoring should compare MongoDB stats with OS disk usage.

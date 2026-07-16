@@ -1,0 +1,317 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Consolidated MongoDB Administration - Hyderabad Replica Set</title>
+<style>
+:root{--ink:#172033;--muted:#536273;--line:#d7e0ea;--blue:#153e66;--soft:#eef7ff;--green:#0f7b45;--amber:#9a5b00;--red:#b42318;--code:#0f172a}
+*{box-sizing:border-box}body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#f6f8fb;color:var(--ink);line-height:1.6}header{background:linear-gradient(135deg,#123b63,#236192);color:white;padding:38px 46px}header h1{margin:0 0 10px;font-size:34px}header p{margin:0;max-width:1080px;color:#dcecff;font-size:18px}main{max-width:1200px;margin:auto;padding:28px}section{background:white;border:1px solid var(--line);border-radius:8px;margin:18px 0;padding:24px}h2{margin:0 0 12px;color:var(--blue);font-size:26px}h3{margin:22px 0 8px;color:#1d344f;font-size:20px}p{margin:8px 0}code{background:#eef2f7;color:#102033;padding:2px 6px;border-radius:5px}pre{background:var(--code);color:#e5edf8;padding:16px;border-radius:8px;overflow:auto;white-space:pre}pre code{background:transparent;color:inherit;padding:0}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid var(--line);padding:10px;text-align:left;vertical-align:top}th{background:#e9f2fb}.note{border-left:5px solid var(--green);background:#eefbf3;padding:12px 15px;border-radius:0 8px 8px 0}.warn{border-left:5px solid var(--amber);background:#fff8e8;padding:12px 15px;border-radius:0 8px 8px 0}.danger{border-left:5px solid var(--red);background:#fff1f0;padding:12px 15px;border-radius:0 8px 8px 0}.toc a{display:inline-block;margin:4px 10px 4px 0;color:#174ea6;text-decoration:none}.shot{width:100%;border:1px solid #cbd5e1;border-radius:8px;margin:14px 0;background:#111827}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{border:1px solid var(--line);background:#fbfdff;border-radius:8px;padding:15px}.diagram{background:#f8fbff;border:1px solid var(--line);border-radius:8px;padding:18px;margin:12px 0}.node{display:inline-block;min-width:230px;margin:8px;padding:12px;border:2px solid #1e6091;border-radius:8px;background:white}.node strong{display:block;color:#123b63}.arrow{display:inline-block;color:#1e6091;font-weight:700}.small{font-size:14px;color:var(--muted)}@media(max-width:850px){main{padding:16px}header{padding:26px}.grid{grid-template-columns:1fr}.node{display:block;width:100%}.arrow{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Consolidated MongoDB Administration</h1>
+  <p>Chapter-by-chapter administration handbook for the Hyderabad replica set: backup, restore, export, import, stats, storage, logs, monitoring, performance, profiling, users, roles, current operations, and replica set health.</p>
+</header>
+<main>
+<section class="toc">
+  <h2>Chapter Index</h2>
+  <a href="#architecture">Architecture</a>
+  <a href="#sample-data">Sample Data</a>
+  <a href="#connectivity">Connectivity</a>
+  <a href="#backup">Backup</a>
+  <a href="#restore">Restore</a>
+  <a href="#export-import">Export / Import</a>
+  <a href="#stats">Stats</a>
+  <a href="#storage">Storage Monitoring</a>
+  <a href="#logs">Logs</a>
+  <a href="#monitoring">Monitoring</a>
+  <a href="#performance">Performance</a>
+  <a href="#profiling">Profiling</a>
+  <a href="#replication">Replication</a>
+  <a href="#security">Users and Roles</a>
+  <a href="#runbook">Daily Runbook</a>
+</section>
+
+<section id="architecture">
+  <h2>Chapter 1 - Hyderabad Replica Set Architecture</h2>
+  <p>This chapter was executed on the Hyderabad replica set named <code>rsTraining</code>. Administrative writes, profiler changes, sample data creation, backup, and restore validation were performed from the writable primary.</p>
+  <div class="diagram">
+    <div class="node"><strong>Primary</strong>Public: 18.61.157.150<br>Private: 172.31.4.11<br>Port: 27017</div>
+    <span class="arrow">replicates to</span>
+    <div class="node"><strong>Secondary 1</strong>Public: 16.112.128.67<br>Private: 172.31.10.231<br>Port: 27017</div>
+    <div class="node"><strong>Secondary 2</strong>Public: 16.112.69.233<br>Private: 172.31.15.9<br>Port: 27017</div>
+  </div>
+  <p class="note">Always confirm the primary before data-changing administrative activity. Do not create backup/restore validation data from a secondary.</p>
+  <pre><code>db.hello()
+rs.status()</code></pre>
+  <img class="shot" src="assets/screenshots/01-scope.png" alt="Hyderabad administration scope evidence">
+</section>
+
+<section id="sample-data">
+  <h2>Chapter 2 - Sample Administration Database</h2>
+  <p>A sample database was created so backup, restore, stats, profiling, and monitoring commands have real data to operate on.</p>
+  <table><tr><th>Database</th><th>Collection</th><th>Documents</th><th>Purpose</th></tr><tr><td><code>consolidated_admin_lab</code></td><td><code>tickets</code></td><td>20,000</td><td>Performance, profiler, stats, backup, restore</td></tr><tr><td><code>consolidated_admin_lab</code></td><td><code>audit_events</code></td><td>8,000</td><td>Audit-style admin data and export practice</td></tr></table>
+  <h3>Create / Recreate the Lab Data</h3>
+  <pre><code>scp -i D:\mongo.pem "consolidated adminstrtoin\scripts\admin_lab.js" ubuntu@18.61.157.150:/tmp/consolidated_admin_lab.js
+
+ssh -i D:\mongo.pem ubuntu@18.61.157.150
+
+sudo mongosh \
+  --tls \
+  --tlsCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --tlsCertificateKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --host 127.0.0.1 --port 27017 \
+  -u siteAdmin -p '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --quiet /tmp/consolidated_admin_lab.js</code></pre>
+  <p>The script creates data, indexes, stats evidence, profiler evidence, serverStatus evidence, replica status evidence, and users/roles evidence.</p>
+</section>
+
+<section id="connectivity">
+  <h2>Chapter 3 - Secure Connectivity</h2>
+  <p>Use SSH to reach the EC2 host, then use local TLS files to connect to MongoDB. This avoids exposing credentials in remote client tools and uses the same server-side certificate configuration already present on the node.</p>
+  <pre><code>ssh -i D:\mongo.pem -o StrictHostKeyChecking=no ubuntu@18.61.157.150</code></pre>
+  <pre><code>sudo mongosh \
+  --tls \
+  --tlsCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --tlsCertificateKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --host 127.0.0.1 \
+  --port 27017 \
+  -u siteAdmin \
+  -p '&lt;admin-password&gt;' \
+  --authenticationDatabase admin</code></pre>
+  <h3>Remote Replica Set URI Pattern</h3>
+  <pre><code>mongodb://siteAdmin:&lt;url-encoded-password&gt;@18.61.157.150:27017,16.112.128.67:27017,16.112.69.233:27017/admin?replicaSet=rsTraining&amp;authSource=admin&amp;tls=true</code></pre>
+  <p class="warn">If the replica set members advertise private IPs, the remote client must be able to resolve and reach those member addresses, or you must use a network path such as VPN, bastion, SSH tunnel, or host mapping that matches the replica set configuration.</p>
+</section>
+
+<section id="backup">
+  <h2>Chapter 4 - Backup with mongodump</h2>
+  <p><code>mongodump</code> creates a BSON backup with collection data and metadata. It is the standard logical backup method for a database-level export that can be restored later with indexes.</p>
+  <pre><code>sudo rm -rf /tmp/consolidated-admin-backup
+sudo mkdir -p /tmp/consolidated-admin-backup
+
+sudo mongodump \
+  --host 127.0.0.1 \
+  --port 27017 \
+  --username siteAdmin \
+  --password '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --ssl \
+  --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --db consolidated_admin_lab \
+  --out /tmp/consolidated-admin-backup</code></pre>
+  <h3>Check Backup Files</h3>
+  <pre><code>sudo ls -R /tmp/consolidated-admin-backup
+sudo du -sh /tmp/consolidated-admin-backup</code></pre>
+</section>
+
+<section id="restore">
+  <h2>Chapter 5 - Restore with mongorestore</h2>
+  <p>This restore was tested into a separate validation database named <code>consolidated_admin_lab_restore</code>. That keeps the original source database safe.</p>
+  <pre><code>sudo mongosh \
+  --tls \
+  --tlsCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --tlsCertificateKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --host 127.0.0.1 --port 27017 \
+  -u siteAdmin -p '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --quiet /tmp/drop_restore_db.js
+
+sudo mongorestore \
+  --host 127.0.0.1 \
+  --port 27017 \
+  --username siteAdmin \
+  --password '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --ssl \
+  --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --nsFrom='consolidated_admin_lab.*' \
+  --nsTo='consolidated_admin_lab_restore.*' \
+  /tmp/consolidated-admin-backup</code></pre>
+  <h3>Validate Restore Counts</h3>
+  <pre><code>db.getSiblingDB("consolidated_admin_lab").tickets.countDocuments()
+db.getSiblingDB("consolidated_admin_lab_restore").tickets.countDocuments()
+db.getSiblingDB("consolidated_admin_lab").audit_events.countDocuments()
+db.getSiblingDB("consolidated_admin_lab_restore").audit_events.countDocuments()</code></pre>
+  <img class="shot" src="assets/screenshots/02-backup-restore.png" alt="Backup and restore evidence">
+</section>
+
+<section id="export-import">
+  <h2>Chapter 6 - Export and Import</h2>
+  <p><code>mongoexport</code> is useful when you need JSON or CSV for inspection, reporting, migration samples, or application-level exchange. It is not a full backup replacement because BSON types and indexes are not preserved the same way as <code>mongodump</code>.</p>
+  <h3>Export Sample JSON</h3>
+  <pre><code>sudo mkdir -p /tmp/consolidated-admin-export
+
+sudo mongoexport \
+  --host 127.0.0.1 \
+  --port 27017 \
+  --username siteAdmin \
+  --password '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --ssl \
+  --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --db consolidated_admin_lab \
+  --collection tickets \
+  --limit 100 \
+  --out /tmp/consolidated-admin-export/tickets_sample.json</code></pre>
+  <h3>Import Sample JSON</h3>
+  <pre><code>sudo mongoimport \
+  --host 127.0.0.1 \
+  --port 27017 \
+  --username siteAdmin \
+  --password '&lt;admin-password&gt;' \
+  --authenticationDatabase admin \
+  --ssl \
+  --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt \
+  --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem \
+  --db consolidated_admin_import_lab \
+  --collection tickets_sample \
+  --file /tmp/consolidated-admin-export/tickets_sample.json</code></pre>
+</section>
+
+<section id="stats">
+  <h2>Chapter 7 - Database and Collection Stats</h2>
+  <p>Stats commands answer basic administrative questions: how many documents exist, how much data is stored, how many indexes exist, and how much index storage is used.</p>
+  <pre><code>use consolidated_admin_lab
+
+db.stats()
+db.tickets.stats()
+db.audit_events.stats()
+db.tickets.getIndexes()
+db.tickets.totalIndexSize()</code></pre>
+  <table><tr><th>Command</th><th>Use</th></tr><tr><td><code>db.stats()</code></td><td>Database-level object count, storage size, index count, and filesystem size.</td></tr><tr><td><code>collection.stats()</code></td><td>Collection-level size, index size, WiredTiger details, and document count.</td></tr><tr><td><code>getIndexes()</code></td><td>List index definitions and names.</td></tr></table>
+  <img class="shot" src="assets/screenshots/03-stats-storage.png" alt="Stats and storage evidence">
+</section>
+
+<section id="storage">
+  <h2>Chapter 8 - Storage Monitoring</h2>
+  <p>Storage monitoring combines MongoDB-level stats and operating system disk checks. MongoDB compression can make logical data size and physical storage size look different, so both views matter.</p>
+  <pre><code>df -h
+sudo du -sh /var/lib/mongodb
+
+use consolidated_admin_lab
+db.stats(1024 * 1024)
+db.tickets.stats(1024 * 1024)</code></pre>
+  <h3>What to Watch</h3>
+  <ul><li>Disk usage percentage and available space.</li><li>WiredTiger storage size and index size growth.</li><li>Unexpected increase in audit, log, or temporary collections.</li><li>Backup directory size after <code>mongodump</code>.</li></ul>
+</section>
+
+<section id="logs">
+  <h2>Chapter 9 - MongoDB Logs</h2>
+  <p>Logs show operational truth: authentication, TLS handshakes, slow queries, index builds, restore actions, replication messages, and client errors.</p>
+  <pre><code>sudo tail -n 100 /var/log/mongodb/mongod.log
+sudo grep -i "slow query" /var/log/mongodb/mongod.log | tail -n 20
+sudo grep -i "SSLHandshakeFailed\|Successfully authenticated\|Index build" /var/log/mongodb/mongod.log | tail -n 30</code></pre>
+  <p class="note">In the captured evidence, logs show TLS handshakes, successful authentication, index builds from restore, slow query entries, and SSLHandshakeFailed when a client tried to connect without TLS.</p>
+  <img class="shot" src="assets/screenshots/06-logs-os.png" alt="Logs and OS monitoring evidence">
+</section>
+
+<section id="monitoring">
+  <h2>Chapter 10 - Monitoring Commands</h2>
+  <div class="grid"><div class="card"><h3>serverStatus</h3><pre><code>db.serverStatus()
+db.serverStatus().connections
+db.serverStatus().mem
+db.serverStatus().wiredTiger.cache</code></pre></div><div class="card"><h3>currentOp</h3><pre><code>db.getSiblingDB("admin").aggregate([
+  { $currentOp: { allUsers: true, idleConnections: false } },
+  { $project: { opid: 1, secs_running: 1, op: 1, ns: 1, waitingForLock: 1, client: 1 } }
+])</code></pre></div></div>
+  <h3>mongostat</h3>
+  <pre><code>sudo mongostat --host 127.0.0.1 --port 27017 --username siteAdmin --password '&lt;admin-password&gt;' --authenticationDatabase admin --ssl --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem --rowcount 5 1</code></pre>
+  <h3>mongotop</h3>
+  <pre><code>sudo mongotop --host 127.0.0.1 --port 27017 --username siteAdmin --password '&lt;admin-password&gt;' --authenticationDatabase admin --ssl --sslCAFile /etc/mongodb/ssl/mongodb-ca.crt --sslPEMKeyFile /etc/mongodb/ssl/windows-client.pem 1 --rowcount 5</code></pre>
+  <img class="shot" src="assets/screenshots/05-server-monitoring.png" alt="Server monitoring evidence">
+  <img class="shot" src="assets/screenshots/07-mongostat-mongotop.png" alt="mongostat and mongotop evidence">
+</section>
+
+<section id="performance">
+  <h2>Chapter 11 - Performance Investigation</h2>
+  <p>Performance work starts by finding the expensive operation, then proving whether the issue is query shape, missing index, memory, disk, locks, or replication lag.</p>
+  <h3>Explain Plan</h3>
+  <pre><code>db.tickets.find({
+  department: "sales",
+  status: "open"
+}).sort({ openedAt: -1 }).limit(20).explain("executionStats")</code></pre>
+  <h3>Index for Common Admin Query</h3>
+  <pre><code>db.tickets.createIndex(
+  { department: 1, status: 1, openedAt: -1 },
+  { name: "idx_department_status_openedAt" }
+)</code></pre>
+  <h3>Performance Checklist</h3>
+  <ul><li>Check <code>executionStats.totalDocsExamined</code>.</li><li>Check <code>executionStats.totalKeysExamined</code>.</li><li>Review <code>planSummary</code> in profiler.</li><li>Check <code>mongostat</code> for operation volume and cache pressure.</li><li>Check <code>mongotop</code> for hot namespaces.</li><li>Check OS memory and disk.</li></ul>
+  <img class="shot" src="assets/screenshots/04-profiler-performance.png" alt="Profiler and performance evidence">
+</section>
+
+<section id="profiling">
+  <h2>Chapter 12 - Database Profiling</h2>
+  <p>The profiler records slow operations into <code>system.profile</code>. Use it for short investigation windows, then disable it.</p>
+  <pre><code>use consolidated_admin_lab
+
+db.setProfilingLevel(1, { slowms: 15, sampleRate: 1.0 })
+db.getProfilingStatus()
+
+db.system.profile.find({}, {
+  ts: 1,
+  ns: 1,
+  op: 1,
+  millis: 1,
+  docsExamined: 1,
+  keysExamined: 1,
+  planSummary: 1,
+  command: 1
+}).sort({ ts: -1 }).limit(10).pretty()
+
+db.setProfilingLevel(0)</code></pre>
+  <p class="danger">Do not leave verbose profiling enabled forever in production. It can add overhead and grow profiler collections.</p>
+</section>
+
+<section id="replication">
+  <h2>Chapter 13 - Replica Set Health and Lag</h2>
+  <p>Before and after heavy administration, confirm all members are healthy and secondaries are not falling behind.</p>
+  <pre><code>rs.status().members.map(m =&gt; ({
+  name: m.name,
+  stateStr: m.stateStr,
+  health: m.health,
+  optimeDate: m.optimeDate,
+  pingMs: m.pingMs,
+  syncSourceHost: m.syncSourceHost
+}))
+
+rs.printReplicationInfo()
+rs.printSecondaryReplicationInfo()</code></pre>
+  <img class="shot" src="assets/screenshots/08-replica-health.png" alt="Replica health evidence">
+</section>
+
+<section id="security">
+  <h2>Chapter 14 - Users, Roles, and Administrative Access</h2>
+  <p>Administrative review includes checking users, roles, and active operations. Application users should use least privilege; root access should be reserved for controlled administration.</p>
+  <pre><code>use admin
+db.runCommand({ usersInfo: 1, showPrivileges: false })
+
+use consolidated_admin_lab
+db.runCommand({ usersInfo: 1 })</code></pre>
+  <h3>Current Operations and Locks</h3>
+  <pre><code>db.getSiblingDB("admin").aggregate([
+  { $currentOp: { allUsers: true, idleConnections: false } },
+  { $project: { opid: 1, active: 1, secs_running: 1, op: 1, ns: 1, waitingForLock: 1, client: 1 } },
+  { $limit: 10 }
+])
+
+db.serverStatus().locks</code></pre>
+  <img class="shot" src="assets/screenshots/09-users-currentop-locks.png" alt="Users current operations and locks evidence">
+</section>
+
+<section id="runbook">
+  <h2>Chapter 15 - Daily Administration Runbook</h2>
+  <ol><li>Connect securely to the primary node.</li><li>Run <code>db.hello()</code> and confirm <code>isWritablePrimary</code>.</li><li>Check <code>rs.status()</code> for member health and lag.</li><li>Review <code>df -h</code>, <code>free -m</code>, and <code>top</code>.</li><li>Check <code>db.serverStatus()</code> for connections, memory, WiredTiger cache, and locks.</li><li>Inspect recent logs for slow queries, TLS failures, authentication issues, and index builds.</li><li>Use profiler only for a focused troubleshooting window.</li><li>Take logical backup with <code>mongodump</code> and verify the output directory.</li><li>Test restore into a separate validation database.</li><li>Export/import JSON only for sample movement or interoperability, not as the main backup.</li></ol>
+  <h3>Evidence Folder</h3>
+  <p>Raw and summarized evidence is stored in <code>consolidated adminstrtoin/evidence</code>. Screenshots are stored in <code>consolidated adminstrtoin/assets/screenshots</code>.</p>
+</section>
+</main>
+</body>
+</html>

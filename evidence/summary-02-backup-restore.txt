@@ -1,0 +1,22 @@
+﻿Backup, Restore, Export Evidence
+
+Commands executed on primary with TLS:
+- mongodump --db consolidated_admin_lab --out /tmp/consolidated-admin-backup
+- mongoexport --db consolidated_admin_lab --collection tickets --limit 100 --out /tmp/consolidated-admin-export/tickets_sample.json
+- mongorestore --nsFrom consolidated_admin_lab.* --nsTo consolidated_admin_lab_restore.* /tmp/consolidated-admin-backup
+
+Dump output:
+- tickets.bson created with 20,000 documents
+- audit_events.bson created with 8,000 documents
+- metadata JSON files created for index restore
+
+Restore validation:
+- sourceTickets: 20000
+- restoredTickets: 20000
+- sourceAudit: 8000
+- restoredAudit: 8000
+- restore result: 28000 documents restored successfully, 0 failed
+
+Export validation:
+- tickets_sample.json exported 100 records
+- export file size: about 27 KB

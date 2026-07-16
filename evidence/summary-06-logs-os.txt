@@ -1,0 +1,21 @@
+﻿Logs and OS Monitoring Evidence
+
+Log file checked:
+/var/log/mongodb/mongod.log
+
+Observed log signals:
+- TLS handshake complete
+- Successful siteAdmin authentication
+- Index build completed successfully
+- Slow query entries from mongorestore index creation
+- SSLHandshakeFailed entries when a non-TLS client attempted to connect
+
+OS checks:
+df -h
+free -m
+top -b -n 1
+
+Observed OS state:
+- Root disk: 48G total, 3.7G used, 44G available, 8% used
+- Memory: 3834 MB total, 2703 MB available
+- CPU snapshot: mostly idle, 0.0% iowait in captured sample

@@ -1,0 +1,17 @@
+﻿Replica Set Health Evidence
+
+rs.status() member summary:
+- 172.31.4.11:27017: PRIMARY, health 1
+- 172.31.10.231:27017: SECONDARY, health 1
+- 172.31.15.9:27017: SECONDARY, health 1
+
+Replication lag calculation:
+- 172.31.10.231:27017 lagSeconds: 0
+- 172.31.15.9:27017 lagSeconds: 0
+
+Commands:
+rs.status()
+rs.printReplicationInfo()
+rs.printSecondaryReplicationInfo()
+
+Use this chapter to confirm secondaries are alive, syncing, and not lagging behind before and after backup/restore or heavy admin work.

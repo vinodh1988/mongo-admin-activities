@@ -1,0 +1,20 @@
+﻿Profiler and Performance Evidence
+
+Profiler command:
+db.setProfilingLevel(1, { slowms: 15, sampleRate: 1.0 })
+
+Slow query sample:
+db.tickets.find({ notes: /record/, responseMs: { $gt: 2100 }, priority: { $in: [4, 5] } }).sort({ openedAt: -1 }).limit(20)
+
+Profiler review command:
+db.system.profile.find({}, { ts: 1, ns: 1, millis: 1, docsExamined: 1, keysExamined: 1, planSummary: 1 }).sort({ ts: -1 }).limit(5)
+
+Performance concept:
+- High docsExamined means too many documents were scanned.
+- Low keysExamined can mean the useful index was missing.
+- Profiler should be disabled after the lab.
+
+Final profiler state:
+- was: 0
+- slowms retained: 15
+- sampleRate: 1

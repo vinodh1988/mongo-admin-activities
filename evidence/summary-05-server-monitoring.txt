@@ -1,0 +1,21 @@
+﻿Server Monitoring Evidence
+
+serverStatus snapshot:
+- Host: ip-172-31-4-11
+- MongoDB version: 8.0.26
+- Process: mongod
+- Connections current: 39
+- Connections available: 25561
+- Resident memory: 427 MB
+- Virtual memory: 3978 MB
+- WiredTiger maximum cache configured: 1473249280 bytes
+- Dirty cache tracked bytes: 28882166
+
+Useful commands:
+db.serverStatus()
+db.serverStatus().connections
+db.serverStatus().mem
+db.serverStatus().wiredTiger.cache
+db.serverStatus().locks
+
+Use serverStatus to watch connection pressure, memory pressure, WiredTiger cache pressure, and lock activity.

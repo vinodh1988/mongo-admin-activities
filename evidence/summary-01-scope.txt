@@ -1,0 +1,26 @@
+﻿Hyderabad Replica Set Administration Scope
+
+Target replica set: rsTraining
+Primary used for write/admin lab: 18.61.157.150 / 172.31.4.11
+Secondaries: 172.31.10.231:27017 and 172.31.15.9:27017
+Database created for this chapter: consolidated_admin_lab
+Restore validation database: consolidated_admin_lab_restore
+
+Sample data created:
+- tickets: 20,000 documents
+- audit_events: 8,000 documents
+
+Administration areas covered:
+- Backup and restore
+- Export and import pattern
+- Database and collection stats
+- Storage monitoring
+- MongoDB logs
+- Server monitoring
+- Performance checks
+- Profiler and slow query analysis
+- Replica set health and replication lag
+- Users and roles review
+- Current operations and lock/resource checks
+
+Important rule: run data-changing administration commands on the primary only.

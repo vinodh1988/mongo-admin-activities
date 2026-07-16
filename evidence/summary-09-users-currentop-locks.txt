@@ -1,0 +1,19 @@
+﻿Users, Roles, Current Operations, and Locks Evidence
+
+Users checked:
+- admin.securityAdmin with userAdminAnyDatabase and dbAdminAnyDatabase
+- admin.siteAdmin with root role
+- consolidated_admin_lab has no local users
+
+Current operations check:
+$currentOp showed active commands, replication oplog getmore, NoopWriter, OplogApplier, and Checkpointer.
+No sampled operation was waitingForLock.
+
+Locks checked through:
+db.serverStatus().locks
+
+Administration rule:
+- Review users from admin database.
+- Use least privilege for real applications.
+- Use root only for controlled administration labs.
+- Check $currentOp before killing any operation.
